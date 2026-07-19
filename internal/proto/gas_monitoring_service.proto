@@ -1,0 +1,12 @@
+syntax = "proto3";
+
+package gas_monitoring;
+
+// 컴파일된 결과물이 프로젝트의 pb 폴더로 들어가도록 지정
+option go_package = "github.com/JeongWoo-Seo/eth-web-svr/internal/pb";
+
+import "gas_monitoring.proto";
+
+service GasPredictionService {
+    rpc UploadGasPredictions(stream GasPredictionRequest) returns (GasPredictionResponse);
+}
