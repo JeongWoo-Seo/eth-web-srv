@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/JeongWoo-Seo/eth-web-svr/internal/config"
+	"github.com/JeongWoo-Seo/eth-web-svr/internal/grpcserver"
 	"github.com/JeongWoo-Seo/eth-web-svr/internal/logger"
 )
 
@@ -34,6 +35,15 @@ func main() {
 	//////////////////////////
 	// grpc
 	//////////////////////////
+	monitoringServer := grpcserver.NewGasMonitoringServer()
+	err := grpcserver.StartGRPCServer(cfg.ServerPort, monitoringServer)
+	if err != nil {
+		logger.Error(ctx, "failed to start grpc server",
+			err,
+			slog.String("system", "gas monitoring grpc"),
+		)
+		panic(err)
+	}
 
 	//////////////////////////
 	// server shutdown
