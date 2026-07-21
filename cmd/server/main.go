@@ -59,7 +59,7 @@ func main() {
 	//////////////////////////
 	//Start HTTP (Gin) Server
 	//////////////////////////
-	httpServer := http.New(cfg.ServerPort, hub)
+	httpServer := http.New(cfg.Server_Host, cfg.ServerPort, hub)
 	if err := httpServer.Start(ctx); err != nil {
 		logger.Error(ctx, "failed to start http network", err)
 		panic(err)

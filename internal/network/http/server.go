@@ -16,14 +16,14 @@ type Server struct {
 	hub        *ws.Hub
 }
 
-func New(port string, hub *ws.Hub) *Server {
+func New(host, port string, hub *ws.Hub) *Server {
 	router := gin.Default()
 
 	s := &Server{
 		router: router,
 		hub:    hub,
 		httpServer: &http.Server{
-			Addr:    ":" + port,
+			Addr:    host + ":" + port,
 			Handler: router,
 		},
 	}
