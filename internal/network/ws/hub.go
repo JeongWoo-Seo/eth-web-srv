@@ -1,8 +1,12 @@
 package ws
 
 import (
+	"context"
+	"log/slog"
 	"sync"
 	"time"
+
+	"github.com/JeongWoo-Seo/eth-web-svr/internal/logger"
 )
 
 const (
@@ -29,7 +33,7 @@ func NewHub() *Hub {
 	}
 }
 
-func (h *Hub) Run() {
+func (h *Hub) Run(ctx context.Context) {
 	for {
 		select {
 		case client := <-h.register:
@@ -37,11 +41,11 @@ func (h *Hub) Run() {
 			h.clients[client] = true
 			h.mu.Unlock()
 
-		case clinet := <-h.unregister:
+		case client := <-h.unregister:
 			h.mu.Lock()
-			if _, ok := h.clients[clinet]; ok {
-				delete(h.clients, clinet)
-				close(clinet.send)
+			if _, ok := h.clients[client]; ok {
+				delete(h.clients, client)
+				close(client.send)
 			}
 			h.mu.Unlock()
 
@@ -56,10 +60,27 @@ func (h *Hub) Run() {
 				}
 			}
 			h.mu.Unlock()
+
+		case <-ctx.Done():
+			h.closeAllClient(ctx)
+			return
 		}
 	}
 }
 
 func (h *Hub) BroadcastMessage(data []byte) {
 	h.broadcast <- data
+}
+
+func (h *Hub) closeAllClient(ctx context.Context) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	for client := range h.clients {
+		close(client.send)
+		delete(h.clients, client)
+	}
+
+	logger.Info(ctx, "close websocket clients",
+		slog.String("system", "websocket"))
 }

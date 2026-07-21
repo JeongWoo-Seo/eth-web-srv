@@ -12,6 +12,7 @@ type Config struct {
 	Service    string `mapstructure:"SERVICE"`
 	Env        string `mapstructure:"ENV"`
 	ServerPort string `mapstructure:"SERVER_PORT"`
+	GRPCPort   string `mapstructure:"GRPC_PORT"`
 }
 
 func LoadConfig(ctx context.Context) *Config {

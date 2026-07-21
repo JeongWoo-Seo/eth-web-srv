@@ -9,16 +9,21 @@ import (
 	"net"
 
 	"github.com/JeongWoo-Seo/eth-web-svr/internal/logger"
+	"github.com/JeongWoo-Seo/eth-web-svr/internal/network/ws"
 	"github.com/JeongWoo-Seo/eth-web-svr/internal/pb"
+
 	"google.golang.org/grpc"
 )
 
 type GasMonitoringServer struct {
 	pb.UnimplementedGasPredictionServiceServer
+	wsHub *ws.Hub
 }
 
-func NewGasMonitoringServer() *GasMonitoringServer {
-	return &GasMonitoringServer{}
+func NewGasMonitoringServer(hub *ws.Hub) *GasMonitoringServer {
+	return &GasMonitoringServer{
+		wsHub: hub,
+	}
 }
 
 func (g *GasMonitoringServer) UploadGasPredictions(stream grpc.ClientStreamingServer[pb.GasPredictionRequest, pb.GasPredictionResponse]) error {
@@ -41,6 +46,9 @@ func (g *GasMonitoringServer) UploadGasPredictions(stream grpc.ClientStreamingSe
 			return err
 		}
 
+		logger.Info(ctx, "Recieve gas prediction to grpc",
+			slog.String("system", "gas monitoring grpc"))
+
 		// proto 메시지를 브라우저용 JSON으로 마샬링
 		jsonData, err := json.Marshal(req)
 		if err != nil {
@@ -52,9 +60,7 @@ func (g *GasMonitoringServer) UploadGasPredictions(stream grpc.ClientStreamingSe
 		}
 
 		// 웹소켓 실시간 데이터 전송
-		if g.broadcastHandler != nil {
-			g.broadcastHandler(jsonData)
-		}
+		g.wsHub.BroadcastMessage(jsonData)
 	}
 }
 
