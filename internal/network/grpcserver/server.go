@@ -64,8 +64,8 @@ func (g *GasMonitoringServer) UploadGasPredictions(stream grpc.ClientStreamingSe
 	}
 }
 
-func StartGRPCServer(port string, monitoringServer pb.GasPredictionServiceServer) error {
-	address := fmt.Sprintf("0.0.0.0:%s", port)
+func StartGRPCServer(addr, port string, monitoringServer pb.GasPredictionServiceServer) error {
+	address := fmt.Sprintf("%s:%s", addr, port)
 	lis, err := net.Listen("tcp", address)
 	if err != nil {
 		return fmt.Errorf("failed to listen TCP port(%s) : %w", address, err)

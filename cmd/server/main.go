@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 
@@ -34,8 +35,6 @@ func main() {
 		Level:   slog.LevelInfo,
 	})
 
-	logger.Info(ctx, "Starting eth web server...", slog.String("env", cfg.Env))
-
 	//////////////////////////
 	// Initialize WebSocket Hub
 	//////////////////////////
@@ -43,11 +42,22 @@ func main() {
 	go hub.Run(ctx)
 
 	//////////////////////////
-	//Start gRPC Server (Non-blocking)
+	// New network server
 	//////////////////////////
+	httpServer := http.New(cfg.ServerHost, cfg.ServerPort, hub)
 	monitoringServer := grpcserver.NewGasMonitoringServer(hub)
+
+	//////////////////////////
+	//Start network Server
+	//////////////////////////
+
+	var wg sync.WaitGroup
+
+	wg.Add(1)
 	go func() {
-		if err := grpcserver.StartGRPCServer(cfg.GRPCPort, monitoringServer); err != nil { // GRPCPort 분리 추천
+		defer wg.Done()
+
+		if err := grpcserver.StartGRPCServer(cfg.ServerHost, cfg.GRPCPort, monitoringServer); err != nil { // GRPCPort 분리 추천
 			logger.Error(ctx, "failed to start grpc server",
 				err,
 				slog.String("system", "gas monitoring grpc"),
@@ -56,14 +66,16 @@ func main() {
 		}
 	}()
 
-	//////////////////////////
-	//Start HTTP (Gin) Server
-	//////////////////////////
-	httpServer := http.New(cfg.Server_Host, cfg.ServerPort, hub)
-	if err := httpServer.Start(ctx); err != nil {
-		logger.Error(ctx, "failed to start http network", err)
-		panic(err)
-	}
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		if err := httpServer.Start(ctx); err != nil {
+			logger.Error(ctx, "failed to start http network", err)
+			stop() // gRPC 가동 실패 시 전체 애플리케이션 종료 시그널 전발
+		}
+	}()
+
+	logger.Info(ctx, "Starting eth web server...", slog.String("env", cfg.Env))
 
 	//////////////////////////
 	// Graceful Shutdown Wait Zone
