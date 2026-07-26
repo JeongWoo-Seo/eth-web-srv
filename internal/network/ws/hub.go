@@ -3,7 +3,6 @@ package ws
 import (
 	"context"
 	"log/slog"
-	"sync"
 	"time"
 
 	"github.com/JeongWoo-Seo/eth-web-svr/internal/logger"
@@ -21,14 +20,13 @@ type Hub struct {
 	broadcast  chan []byte
 	register   chan *Client
 	unregister chan *Client
-	mu         sync.RWMutex
 }
 
 func NewHub() *Hub {
 	return &Hub{
-		broadcast:  make(chan []byte),
-		register:   make(chan *Client),
-		unregister: make(chan *Client),
+		broadcast:  make(chan []byte, 256),
+		register:   make(chan *Client, 64),
+		unregister: make(chan *Client, 64),
 		clients:    make(map[*Client]bool),
 	}
 }
@@ -37,29 +35,20 @@ func (h *Hub) Run(ctx context.Context) {
 	for {
 		select {
 		case client := <-h.register:
-			h.mu.Lock()
 			h.clients[client] = true
-			h.mu.Unlock()
 
 		case client := <-h.unregister:
-			h.mu.Lock()
-			if _, ok := h.clients[client]; ok {
-				delete(h.clients, client)
-				close(client.send)
-			}
-			h.mu.Unlock()
+			h.removeClient(client)
 
 		case m := <-h.broadcast:
-			h.mu.Lock()
 			for client := range h.clients {
 				select {
 				case client.send <- m:
 				default:
-					close(client.send)
-					delete(h.clients, client)
+					// 전송 버퍼가 가득 찬 느린 client 제거
+					h.removeClient(client)
 				}
 			}
-			h.mu.Unlock()
 
 		case <-ctx.Done():
 			h.closeAllClient(ctx)
@@ -69,18 +58,41 @@ func (h *Hub) Run(ctx context.Context) {
 }
 
 func (h *Hub) BroadcastMessage(data []byte) {
-	h.broadcast <- data
+	msg := make([]byte, len(data))
+	copy(msg, data)
+
+	select {
+	case h.broadcast <- msg:
+
+	default:
+		logger.Warn(
+			context.Background(),
+			"websocket broadcast buffer full",
+			slog.String("system", "websocket"),
+		)
+	}
 }
 
 func (h *Hub) closeAllClient(ctx context.Context) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-
 	for client := range h.clients {
-		close(client.send)
-		delete(h.clients, client)
+		h.removeClient(client)
 	}
 
 	logger.Info(ctx, "close websocket clients",
 		slog.String("system", "websocket"))
+}
+
+func (h *Hub) removeClient(client *Client) {
+	//map에 nil key 인 경우 exists := h.clients[client] 허용될 수 있음
+	if client == nil {
+		return
+	}
+
+	if _, exists := h.clients[client]; !exists {
+		return
+	}
+
+	delete(h.clients, client)
+
+	client.Close()
 }

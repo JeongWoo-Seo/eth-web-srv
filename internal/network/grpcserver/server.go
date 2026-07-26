@@ -17,13 +17,32 @@ import (
 
 type GasMonitoringServer struct {
 	pb.UnimplementedGasPredictionServiceServer
-	wsHub *ws.Hub
+	addr       string
+	lis        net.Listener
+	grpcServer *grpc.Server
+	wsHub      *ws.Hub
 }
 
-func NewGasMonitoringServer(hub *ws.Hub) *GasMonitoringServer {
-	return &GasMonitoringServer{
-		wsHub: hub,
+func NewGasMonitoringServer(addr string, port string, hub *ws.Hub) (*GasMonitoringServer, error) {
+	address := fmt.Sprintf("%s:%s", addr, port)
+	lis, err := net.Listen("tcp", address)
+	if err != nil {
+		return nil, fmt.Errorf(
+			"failed to listen grpc port(%s): %w", address, err)
 	}
+
+	grpcServer := grpc.NewServer()
+
+	server := &GasMonitoringServer{
+		wsHub:      hub,
+		addr:       address,
+		lis:        lis,
+		grpcServer: grpcServer,
+	}
+
+	pb.RegisterGasPredictionServiceServer(grpcServer, server)
+
+	return server, nil
 }
 
 func (g *GasMonitoringServer) UploadGasPredictions(stream grpc.ClientStreamingServer[pb.GasPredictionRequest, pb.GasPredictionResponse]) error {
@@ -64,19 +83,42 @@ func (g *GasMonitoringServer) UploadGasPredictions(stream grpc.ClientStreamingSe
 	}
 }
 
-func StartGRPCServer(addr, port string, monitoringServer pb.GasPredictionServiceServer) error {
-	address := fmt.Sprintf("%s:%s", addr, port)
-	lis, err := net.Listen("tcp", address)
-	if err != nil {
-		return fmt.Errorf("failed to listen TCP port(%s) : %w", address, err)
+func (s *GasMonitoringServer) Start() error {
+
+	logger.Info(
+		context.Background(),
+		"start grpc server",
+		slog.String("system", "grpc"),
+		slog.String("address", s.addr),
+	)
+
+	return s.grpcServer.Serve(s.lis)
+}
+
+func (s *GasMonitoringServer) Shutdown(ctx context.Context) error {
+	done := make(chan struct{})
+
+	go func() {
+		s.grpcServer.GracefulStop()
+		close(done)
+	}()
+
+	select {
+
+	case <-done:
+		logger.Info(ctx, "grpc server stopped gracefully",
+			slog.String("system", "grpc"),
+		)
+		return nil
+
+	case <-ctx.Done():
+		logger.Warn(context.Background(), "grpc graceful shutdown timeout",
+			slog.String("system", "grpc"),
+		)
+
+		// 강제 종료
+		s.grpcServer.Stop()
+
+		return ctx.Err()
 	}
-
-	grpcServer := grpc.NewServer()
-	pb.RegisterGasPredictionServiceServer(grpcServer, monitoringServer)
-
-	logger.Info(context.Background(), "Start grpc server",
-		slog.String("system", "gas monitoring grpc"),
-		slog.String("address", address))
-
-	return grpcServer.Serve(lis)
 }

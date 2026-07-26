@@ -2,7 +2,9 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log/slog"
+	"net/http"
 	"os"
 	"os/signal"
 	"sync"
@@ -13,7 +15,7 @@ import (
 
 	"github.com/JeongWoo-Seo/eth-web-svr/internal/logger"
 	"github.com/JeongWoo-Seo/eth-web-svr/internal/network/grpcserver"
-	"github.com/JeongWoo-Seo/eth-web-svr/internal/network/http"
+	"github.com/JeongWoo-Seo/eth-web-svr/internal/network/httpserver"
 	"github.com/JeongWoo-Seo/eth-web-svr/internal/network/ws"
 )
 
@@ -23,6 +25,7 @@ func main() {
 	//////////////////////////
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	var wg sync.WaitGroup
 
 	//////////////////////////
 	// Load Config & Initialize Logger
@@ -39,39 +42,48 @@ func main() {
 	// Initialize WebSocket Hub
 	//////////////////////////
 	hub := ws.NewHub()
-	go hub.Run(ctx)
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		hub.Run(ctx)
+	}()
 
 	//////////////////////////
 	// New network server
 	//////////////////////////
-	httpServer := http.New(cfg.ServerHost, cfg.ServerPort, hub)
-	monitoringServer := grpcserver.NewGasMonitoringServer(hub)
+	httpServer := httpserver.New(cfg.ServerHost, cfg.ServerPort, hub)
+	monitoringServer, err := grpcserver.NewGasMonitoringServer(cfg.ServerHost, cfg.GRPCPort, hub)
+	if err != nil {
+		logger.Error(ctx, "failed to create grpc server",
+			err,
+			slog.String("system", "gas monitoring grpc"),
+		)
+		stop()
+	}
 
 	//////////////////////////
 	//Start network Server
 	//////////////////////////
-
-	var wg sync.WaitGroup
-
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
 
-		if err := grpcserver.StartGRPCServer(cfg.ServerHost, cfg.GRPCPort, monitoringServer); err != nil { // GRPCPort 분리 추천
+		if err := monitoringServer.Start(); err != nil { // GRPCPort 분리 추천
 			logger.Error(ctx, "failed to start grpc server",
 				err,
 				slog.String("system", "gas monitoring grpc"),
 			)
 			stop() // gRPC 가동 실패 시 전체 애플리케이션 종료 시그널 전발
+			return
 		}
 	}()
 
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		if err := httpServer.Start(ctx); err != nil {
+		if err := httpServer.Start(ctx); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			logger.Error(ctx, "failed to start http network", err)
-			stop() // gRPC 가동 실패 시 전체 애플리케이션 종료 시그널 전발
+			stop() // 가동 실패 시 전체 애플리케이션 종료 시그널 전발
 		}
 	}()
 
@@ -86,9 +98,15 @@ func main() {
 	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer shutdownCancel()
 
-	if err := httpServer.Shutdown(shutdownCtx); err != nil {
+	if err := monitoringServer.Shutdown(shutdownCtx); err != nil {
+		logger.Error(shutdownCtx, "failed to shutdown grpc network gracefully", err)
+	}
+
+	if err := httpServer.Shutdown(shutdownCtx); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		logger.Error(shutdownCtx, "failed to shutdown http network gracefully", err)
 	}
+
+	wg.Wait()
 
 	logger.Info(context.Background(), "eth web server stopped successfully")
 }
