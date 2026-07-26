@@ -74,7 +74,6 @@ func main() {
 				slog.String("system", "gas monitoring grpc"),
 			)
 			stop() // gRPC 가동 실패 시 전체 애플리케이션 종료 시그널 전발
-			return
 		}
 	}()
 
