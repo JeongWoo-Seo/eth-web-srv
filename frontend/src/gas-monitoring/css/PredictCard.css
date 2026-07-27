@@ -1,0 +1,48 @@
+.predict-container {
+    display:flex;
+    flex-direction:row;
+    gap:16px;
+    margin-bottom:30px;
+}
+
+.predict-card {
+    flex:1;
+    background:#0f172a;
+    border:1px solid #1e293b;
+    border-radius:16px;
+    padding:20px;
+}
+
+.predict-title {
+    color:#94a3b8;
+    font-size:14px;
+}
+
+.predict-value {
+    font-size:32px;
+    font-weight:bold;
+    margin-top:10px;
+}
+
+.predict-value span {
+    font-size:14px;
+    margin-left:5px;
+}
+
+.market {
+    color:#4ade80;
+}
+
+.fast {
+    color:#facc15;
+}
+
+.urgent {
+    color:#f87171;
+}
+
+.priority {
+    margin-top:15px;
+    color:#94a3b8;
+    font-size:13px;
+}

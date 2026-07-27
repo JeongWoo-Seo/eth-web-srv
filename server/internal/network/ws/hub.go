@@ -32,6 +32,9 @@ func NewHub() *Hub {
 }
 
 func (h *Hub) Run(ctx context.Context) {
+	logger.Info(ctx, "Start websocket clients",
+		slog.String("system", "websocket"))
+
 	for {
 		select {
 		case client := <-h.register:
