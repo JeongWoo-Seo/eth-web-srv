@@ -1,16 +1,27 @@
 .chart-container {
-    background:#0f172a;
-    border:1px solid #1e293b;
-    border-radius:16px;
-    padding:24px;
+    background: #0f172a;
+    border: 1px solid #1e293b;
+    border-radius: 16px;
+    padding: 24px;
 }
 
 .chart-container h2 {
-    margin-bottom:20px;
-    font-size:18px;
+    color: white;
+    margin-bottom: 20px;
+    font-size: 18px;
 }
 
 .chart-box {
-    width:100%;
-    height:350px;
+    width: 100%;
+    height: 420px;
+}
+
+/* Legend 글자 색 */
+.recharts-default-legend {
+    color: white;
+}
+
+/* Tooltip */
+.recharts-tooltip-wrapper {
+    font-size: 13px;
 }

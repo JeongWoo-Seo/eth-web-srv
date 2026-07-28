@@ -85,9 +85,7 @@ func (g *GasMonitoringServer) UploadGasPredictions(stream grpc.ClientStreamingSe
 
 func (s *GasMonitoringServer) Start() error {
 
-	logger.Info(
-		context.Background(),
-		"start grpc server",
+	logger.Info(context.Background(), "start grpc server",
 		slog.String("system", "grpc"),
 		slog.String("address", s.addr),
 	)
