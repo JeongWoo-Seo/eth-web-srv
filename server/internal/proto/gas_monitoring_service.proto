@@ -6,7 +6,15 @@ package gas_monitoring;
 option go_package = "github.com/JeongWoo-Seo/eth-web-svr/internal/pb";
 
 import "gas_monitoring.proto";
+import "fee_bucket.proto";
 
 service GasPredictionService {
     rpc UploadGasPredictions(stream GasPredictionRequest) returns (GasPredictionResponse);
+
+    rpc UploadFeeBuckets(FeeStatisticsRequest) returns (CommonResponse);
+}
+
+message CommonResponse {
+    bool success = 1;
+    string message = 2;
 }

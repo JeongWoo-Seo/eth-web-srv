@@ -1,4 +1,3 @@
-import React from 'react';
 import { GasDashboard } from './gas-monitoring/components/GasDashboard';
 
 function App() {

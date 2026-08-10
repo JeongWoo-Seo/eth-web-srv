@@ -1,5 +1,12 @@
 # React + Vite
 
+## Demo mode
+
+To preview the dashboard without a WebSocket server, start Vite and open
+`http://127.0.0.1:5173/?mock=1`. Demo mode supplies sample gas predictions,
+gas-fee history, and transaction-inclusion statistics. It is enabled only in
+development. You can also enable it with `VITE_USE_MOCK_DATA=true`.
+
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 
 Currently, two official plugins are available:

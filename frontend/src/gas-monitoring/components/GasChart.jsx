@@ -1,4 +1,3 @@
-import React from "react";
 import {
     ResponsiveContainer,
     LineChart,
@@ -16,13 +15,9 @@ export const GasChart = ({ history = [] }) => {
 
     return (
         <div className="chart-container">
-
             <h2>Gas Fee Trend</h2>
-
             <div className="chart-box">
-
                 <ResponsiveContainer width="100%" height="100%">
-
                     <LineChart
                         data={history}
                         margin={{
@@ -33,25 +28,11 @@ export const GasChart = ({ history = [] }) => {
                         }}
                     >
 
-                        <CartesianGrid
-                            stroke="#2d3748"
-                            strokeDasharray="3 3"
-                        />
-
-                        <XAxis
-                            dataKey="blockNumber"
-                            tick={{ fill: "#cbd5e1" }}
-                        />
-
-                        <YAxis
-                            unit=" Gwei"
-                            tick={{ fill: "#cbd5e1" }}
-                        />
-
+                        <CartesianGrid stroke="#2d3748" strokeDasharray="3 3"/>
+                        <XAxis dataKey="blockNumber" tick={{ fill: "#cbd5e1" }}/>
+                        <YAxis unit=" Gwei" tick={{ fill: "#cbd5e1" }} />
                         <Tooltip />
-
                         <Legend />
-
                         <Line
                             type="monotone"
                             dataKey="baseFee"
@@ -91,13 +72,9 @@ export const GasChart = ({ history = [] }) => {
                             dot={false}
                             activeDot={{ r: 6 }}
                         />
-
                     </LineChart>
-
                 </ResponsiveContainer>
-
             </div>
-
         </div>
     );
 };

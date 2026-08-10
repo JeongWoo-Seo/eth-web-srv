@@ -2,7 +2,6 @@ package grpcserver
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"log/slog"
@@ -13,6 +12,12 @@ import (
 	"github.com/JeongWoo-Seo/eth-web-svr/internal/pb"
 
 	"google.golang.org/grpc"
+	"google.golang.org/protobuf/encoding/protojson"
+)
+
+const (
+	MessageTypeGasPrediction = "gas_prediction"
+	MessageTypeFeeStatistics = "fee_statistics"
 )
 
 type GasMonitoringServer struct {
@@ -69,7 +74,7 @@ func (g *GasMonitoringServer) UploadGasPredictions(stream grpc.ClientStreamingSe
 			slog.String("system", "gas monitoring grpc"))
 
 		// proto 메시지를 브라우저용 JSON으로 마샬링
-		jsonData, err := json.Marshal(req)
+		jsonData, err := protojson.MarshalOptions{EmitUnpopulated: true}.Marshal(req)
 		if err != nil {
 			logger.Error(ctx, "failed to marchal grpc message json",
 				err,
@@ -78,13 +83,56 @@ func (g *GasMonitoringServer) UploadGasPredictions(stream grpc.ClientStreamingSe
 			continue
 		}
 
+		wsData, err := createWSMessage(MessageTypeGasPrediction, jsonData)
+		if err != nil {
+			logger.Error(ctx, "failed to create websocket message",
+				err,
+				slog.String("system", "gas monitoring grpc"),
+			)
+			continue
+		}
+
 		// 웹소켓 실시간 데이터 전송
-		g.wsHub.BroadcastMessage(jsonData)
+		g.wsHub.BroadcastMessage(wsData)
 	}
 }
 
-func (s *GasMonitoringServer) Start() error {
+func (g *GasMonitoringServer) UploadFeeBuckets(ctx context.Context, req *pb.FeeStatisticsRequest) (*pb.CommonResponse, error) {
+	if req == nil {
+		return response(false, "req is nil"), nil
+	}
 
+	if len(req.GetBuckets()) == 0 {
+		return response(false, "fee bucket is empty"), nil
+	}
+
+	logger.Info(ctx, "received fee statistics from grpc",
+		slog.String("system", "gas monitoring grpc"))
+
+	//protobuf -> json
+	jsonData, err := protojson.MarshalOptions{EmitUnpopulated: true}.Marshal(req)
+	if err != nil {
+		logger.Error(
+			ctx,
+			"failed to marshal fee statistics to json",
+			err,
+			slog.String("system", "gas monitoring grpc"),
+		)
+		return response(false, "failed to marshal fee statistics"), nil
+	}
+
+	wsData, err := createWSMessage(MessageTypeFeeStatistics, jsonData)
+	if err != nil {
+		return response(false, "failed to create websocket message"), nil
+	}
+
+	// ws 전송
+	g.wsHub.BroadcastMessage(wsData)
+
+	return response(true, "fee statistisc updated"), nil
+}
+
+func (s *GasMonitoringServer) Start() error {
 	logger.Info(context.Background(), "start grpc server",
 		slog.String("system", "grpc"),
 		slog.String("address", s.addr),

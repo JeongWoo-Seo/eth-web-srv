@@ -1,4 +1,3 @@
-import React from "react";
 import { weiToGwei } from "../utils/formatters";
 import "../css/PredictCard.css";
 
@@ -32,12 +31,12 @@ export const PredictCard = ({ predictResult }) => {
                     </div>
 
                     <div className={`predict-value ${card.type}`}>
-                        {weiToGwei(card.value?.max_fee)}
+                        {weiToGwei(card.value?.max_fee ?? card.value?.maxFee)}
                         <span>Gwei</span>
                     </div>
 
                     <div className="priority">
-                        Priority Fee : {weiToGwei(card.value?.priority_fee)} Gwei
+                        Priority Fee : {weiToGwei(card.value?.priority_fee ?? card.value?.priorityFee)} Gwei
                     </div>
                 </div>
             ))}
