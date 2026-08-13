@@ -13,27 +13,32 @@ const isMockMode = import.meta.env.DEV && (
     import.meta.env.VITE_USE_MOCK_DATA === "true" ||
     new URLSearchParams(window.location.search).get("mock") === "1"
 );
+const toChartPoint = data => {
+    const predict = data.predict_result ?? data.predictResult;
+    const blockNumber = data.next_block_number ?? data.nextBlockNumber;
+    const updatedAt = data.updated_at ?? data.updatedAt;
+    const baseFee = data.next_base_fee ?? data.nextBaseFee;
+    const updatedAtSeconds = updatedAt?.seconds ?? updatedAt;
 
+    if (!blockNumber) return null;
+
+    return {
+        blockNumber: Number(blockNumber),
+        baseFee: Number(weiToGwei(baseFee)),
+        market: Number(weiToGwei(predict?.market?.max_fee ?? predict?.market?.maxFee)),
+        fast: Number(weiToGwei(predict?.fast?.max_fee ?? predict?.fast?.maxFee)),
+        urgent: Number(weiToGwei(predict?.urgent?.max_fee ?? predict?.urgent?.maxFee)),
+        time: formatTime(updatedAtSeconds ? Number(updatedAtSeconds) * 1000 : undefined)
+    };
+};
 export const GasDashboard = () => {
     const [history, setHistory] = useState([]);
 
+
+
     const addHistoryPoint = useCallback((data) => {
-        const predict = data.predict_result ?? data.predictResult;
-        const blockNumber = data.next_block_number ?? data.nextBlockNumber;
-        const updatedAt = data.updated_at ?? data.updatedAt;
-        const baseFee = data.next_base_fee ?? data.nextBaseFee;
-        const updatedAtSeconds = updatedAt?.seconds ?? updatedAt;
-
-        if (!blockNumber) return;
-
-        const chartPoint = {
-            blockNumber: Number(blockNumber),
-            baseFee: Number(weiToGwei(baseFee)),
-            market: Number(weiToGwei(predict?.market?.max_fee ?? predict?.market?.maxFee)),
-            fast: Number(weiToGwei(predict?.fast?.max_fee ?? predict?.fast?.maxFee)),
-            urgent: Number(weiToGwei(predict?.urgent?.max_fee ?? predict?.urgent?.maxFee)),
-            time: formatTime(updatedAtSeconds ? Number(updatedAtSeconds) * 1000 : undefined)
-        };
+        const chartPoint = toChartPoint(data);
+        if (!chartPoint) return;
 
         setHistory(prev => {
             if (prev.some(item => item.blockNumber === chartPoint.blockNumber)) {
@@ -44,8 +49,16 @@ export const GasDashboard = () => {
         });
     }, []);
 
+    const replaceHistory = useCallback((data) => {
+        const chartHistory = data
+            .map(toChartPoint)
+            .filter(Boolean)
+            .slice(-MAX_HISTORY_COUNT);
+        setHistory(chartHistory);
+    }, []);
+
     const { gasData: liveGasData, feeStatistics: liveFeeStatistics, status: liveStatus } =
-        useGasWebSocket(WS_URL, addHistoryPoint, !isMockMode);
+        useGasWebSocket(WS_URL, addHistoryPoint, !isMockMode, replaceHistory);
     const gasData = isMockMode ? MOCK_GAS_DATA : liveGasData;
     const feeStatistics = isMockMode ? null : liveFeeStatistics;
     const status = isMockMode ? "DEMO MODE" : liveStatus;

@@ -36,21 +36,7 @@ func (c *Client) writePump() {
 				return
 			}
 
-			//json,문자열 형태로 전달함
-			w, err := c.conn.NextWriter(websocket.TextMessage)
-			if err != nil {
-				return
-			}
-			w.Write(m)
-
-			//c.send 에 메시지가 남아 있으면 배치로 전송
-			n := len(c.send)
-			for i := 0; i < n; i++ {
-				w.Write(<-c.send)
-				w.Write([]byte{'\n'})
-			}
-
-			if err := w.Close(); err != nil {
+			if err := c.conn.WriteMessage(websocket.TextMessage, m); err != nil {
 				return
 			}
 

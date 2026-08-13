@@ -11,7 +11,15 @@ import {
 
 import "../css/GasChart.css";
 
+const withBlockLabels = history => history.map((point, index) => ({
+    ...point,
+    blockLabel: index === 0 || point.blockNumber !== history[index - 1]?.blockNumber
+        ? point.blockNumber
+        : ""
+}));
+
 export const GasChart = ({ history = [] }) => {
+    const chartData = withBlockLabels(history);
 
     return (
         <div className="chart-container">
@@ -19,7 +27,7 @@ export const GasChart = ({ history = [] }) => {
             <div className="chart-box">
                 <ResponsiveContainer width="100%" height="100%">
                     <LineChart
-                        data={history}
+                        data={chartData}
                         margin={{
                             top: 20,
                             right: 20,
@@ -27,9 +35,8 @@ export const GasChart = ({ history = [] }) => {
                             bottom: 10
                         }}
                     >
-
                         <CartesianGrid stroke="#2d3748" strokeDasharray="3 3"/>
-                        <XAxis dataKey="blockNumber" tick={{ fill: "#cbd5e1" }}/>
+                        <XAxis dataKey="blockLabel" tick={{ fill: "#cbd5e1" }} />
                         <YAxis unit=" Gwei" tick={{ fill: "#cbd5e1" }} />
                         <Tooltip />
                         <Legend />
@@ -42,7 +49,6 @@ export const GasChart = ({ history = [] }) => {
                             dot={false}
                             activeDot={{ r: 6 }}
                         />
-
                         <Line
                             type="monotone"
                             dataKey="market"
@@ -52,7 +58,6 @@ export const GasChart = ({ history = [] }) => {
                             dot={false}
                             activeDot={{ r: 6 }}
                         />
-
                         <Line
                             type="monotone"
                             dataKey="fast"
@@ -62,7 +67,6 @@ export const GasChart = ({ history = [] }) => {
                             dot={false}
                             activeDot={{ r: 6 }}
                         />
-
                         <Line
                             type="monotone"
                             dataKey="urgent"

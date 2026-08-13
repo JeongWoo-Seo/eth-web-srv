@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
-export const useGasWebSocket = (url, onMessage, enabled = true) => {
+export const useGasWebSocket = (url, onMessage, enabled = true, onHistory) => {
   const [gasData, setGasData] = useState(null);
   const [feeStatistics, setFeeStatistics] = useState(null);
   const [status, setStatus] = useState("DISCONNECTED");
@@ -29,6 +29,15 @@ export const useGasWebSocket = (url, onMessage, enabled = true) => {
         try {
           const message = JSON.parse(e.data);
           const payload = message.data ?? message;
+
+          if (message.type === "gas_prediction_history") {
+            if (!Array.isArray(payload)) return;
+            onHistory?.(payload);
+            if (payload.length) {
+              setGasData(payload[payload.length - 1]);
+            }
+            return;
+          }
 
           if (message.type === "fee_statistics") {
             setFeeStatistics(payload);
@@ -67,7 +76,7 @@ export const useGasWebSocket = (url, onMessage, enabled = true) => {
         wsRef.current.close();
       }
     };
-  }, [url, onMessage, enabled]);
+  }, [url, onMessage, onHistory, enabled]);
 
   return { gasData, feeStatistics, status };
 };
