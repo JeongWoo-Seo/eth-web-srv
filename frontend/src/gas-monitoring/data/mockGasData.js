@@ -57,11 +57,15 @@ export const MOCK_GAS_DATA = {
     ]
 };
 
+// 23100425 블록을 의도적으로 누락해 연결 gap 이 발생한 상황을 재현한다.
 export const MOCK_GAS_HISTORY = [
     { blockNumber: 23100423, baseFee: 26.1, market: 27.4, fast: 28.8, urgent: 30.1, time: "12:00" },
     { blockNumber: 23100424, baseFee: 26.7, market: 28.0, fast: 29.4, urgent: 30.7, time: "12:01" },
-    { blockNumber: 23100425, baseFee: 27.3, market: 28.6, fast: 30.0, urgent: 31.3, time: "12:02" },
     { blockNumber: 23100426, baseFee: 27.9, market: 29.1, fast: 30.5, urgent: 31.8, time: "12:03" },
     { blockNumber: 23100427, baseFee: 28.3, market: 29.5, fast: 30.9, urgent: 32.2, time: "12:04" },
     { blockNumber: 23100428, baseFee: 28.5, market: 29.7, fast: 30.9, urgent: 32.3, time: "12:05" }
+];
+
+export const MOCK_GAPS = [
+    { fromBlock: 23100425, toBlock: 23100425, reason: "RECONNECT" }
 ];

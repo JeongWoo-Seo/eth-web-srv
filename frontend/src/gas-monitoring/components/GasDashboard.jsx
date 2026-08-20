@@ -3,7 +3,7 @@ import { useGasWebSocket } from "../hooks/useGasWebSocket";
 import { GasChart } from "./GasChart";
 import { InclusionStatsChart } from "./InclusionStatsChart";
 import { PredictCard } from "./PredictCard";
-import { MOCK_GAS_DATA, MOCK_GAS_HISTORY } from "../data/mockGasData";
+import { MOCK_GAS_DATA, MOCK_GAS_HISTORY, MOCK_GAPS } from "../data/mockGasData";
 import { weiToGwei, formatTime } from "../utils/formatters";
 import "../css/GasDashboard.css";
 
@@ -67,7 +67,7 @@ export const GasDashboard = () => {
     const feeStatistics = isMockMode ? null : liveFeeStatistics;
     const status = isMockMode ? "DEMO MODE" : liveStatus;
     const chartHistory = isMockMode ? MOCK_GAS_HISTORY : history;
-    const gaps = isMockMode ? [] : liveGaps;
+    const gaps = isMockMode ? MOCK_GAPS : liveGaps;
 
     return (
         <div className="dashboard">
