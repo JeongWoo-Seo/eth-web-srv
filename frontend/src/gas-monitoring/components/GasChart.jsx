@@ -11,15 +11,66 @@ import {
 
 import "../css/GasChart.css";
 
-const withBlockLabels = history => history.map((point, index) => ({
-    ...point,
-    blockLabel: index === 0 || point.blockNumber !== history[index - 1]?.blockNumber
-        ? point.blockNumber
-        : ""
-}));
+const makeGapMarker = from => ({
+    blockNumber: from,
+    baseFee: null,
+    market: null,
+    fast: null,
+    urgent: null,
+    isGap: true
+});
 
-export const GasChart = ({ history = [] }) => {
-    const chartData = withBlockLabels(history);
+// 연결 gap 이 발생한 블록 범위에 null 데이터 포인트를 끼워넣어
+// recharts 가 해당 구간의 선 연결을 끊도록 만든다.
+const withGapBreaks = (history, gaps = []) => {
+    if (!history.length || !gaps.length) return history;
+
+    const sorted = [...history].sort((a, b) => a.blockNumber - b.blockNumber);
+    const first = sorted[0].blockNumber;
+    const last = sorted[sorted.length - 1].blockNumber;
+
+    // 그래프에 표시되는 블록 범위 안쪽에 실제로 끊김이 생기는 gap 만 남긴다.
+    const markers = gaps
+        .map(gap => Number(gap?.fromBlock ?? 0))
+        .filter(from => Number.isFinite(from) && from > first && from <= last)
+        .sort((a, b) => a - b);
+
+    if (!markers.length) return sorted;
+
+    const result = [];
+    let markerIndex = 0;
+
+    for (const point of sorted) {
+        while (markerIndex < markers.length && markers[markerIndex] <= point.blockNumber) {
+            result.push(makeGapMarker(markers[markerIndex]));
+            markerIndex += 1;
+        }
+        result.push(point);
+    }
+
+    while (markerIndex < markers.length) {
+        result.push(makeGapMarker(markers[markerIndex]));
+        markerIndex += 1;
+    }
+
+    return result;
+};
+
+const withBlockLabels = points => points.map((point, index) => {
+    if (point.isGap) {
+        return { ...point, blockLabel: "" };
+    }
+
+    return {
+        ...point,
+        blockLabel: index === 0 || point.blockNumber !== points[index - 1]?.blockNumber
+            ? point.blockNumber
+            : ""
+    };
+});
+
+export const GasChart = ({ history = [], gaps = [] }) => {
+    const chartData = withBlockLabels(withGapBreaks(history, gaps));
 
     return (
         <div className="chart-container">
@@ -48,6 +99,7 @@ export const GasChart = ({ history = [] }) => {
                             strokeWidth={3}
                             dot={false}
                             activeDot={{ r: 6 }}
+                            connectNulls={false}
                         />
                         <Line
                             type="monotone"
@@ -57,6 +109,7 @@ export const GasChart = ({ history = [] }) => {
                             strokeWidth={3}
                             dot={false}
                             activeDot={{ r: 6 }}
+                            connectNulls={false}
                         />
                         <Line
                             type="monotone"
@@ -66,6 +119,7 @@ export const GasChart = ({ history = [] }) => {
                             strokeWidth={3}
                             dot={false}
                             activeDot={{ r: 6 }}
+                            connectNulls={false}
                         />
                         <Line
                             type="monotone"
@@ -75,6 +129,7 @@ export const GasChart = ({ history = [] }) => {
                             strokeWidth={3}
                             dot={false}
                             activeDot={{ r: 6 }}
+                            connectNulls={false}
                         />
                     </LineChart>
                 </ResponsiveContainer>

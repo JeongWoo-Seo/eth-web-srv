@@ -57,12 +57,17 @@ export const GasDashboard = () => {
         setHistory(chartHistory);
     }, []);
 
-    const { gasData: liveGasData, feeStatistics: liveFeeStatistics, status: liveStatus } =
-        useGasWebSocket(WS_URL, addHistoryPoint, !isMockMode, replaceHistory);
+    const {
+        gasData: liveGasData,
+        feeStatistics: liveFeeStatistics,
+        gaps: liveGaps,
+        status: liveStatus
+    } = useGasWebSocket(WS_URL, addHistoryPoint, !isMockMode, replaceHistory);
     const gasData = isMockMode ? MOCK_GAS_DATA : liveGasData;
     const feeStatistics = isMockMode ? null : liveFeeStatistics;
     const status = isMockMode ? "DEMO MODE" : liveStatus;
     const chartHistory = isMockMode ? MOCK_GAS_HISTORY : history;
+    const gaps = isMockMode ? [] : liveGaps;
 
     return (
         <div className="dashboard">
@@ -83,7 +88,7 @@ export const GasDashboard = () => {
                         {gasData && (
                             <>
                                 <PredictCard predictResult={gasData.predict_result ?? gasData.predictResult} />
-                                <GasChart history={chartHistory} />
+                                <GasChart history={chartHistory} gaps={gaps} />
                             </>
                         )}
                         <InclusionStatsChart gasData={gasData} feeStatistics={feeStatistics} />

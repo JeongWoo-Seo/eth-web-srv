@@ -17,6 +17,7 @@ import (
 	"github.com/JeongWoo-Seo/eth-web-svr/internal/network/grpcserver"
 	"github.com/JeongWoo-Seo/eth-web-svr/internal/network/httpserver"
 	"github.com/JeongWoo-Seo/eth-web-svr/internal/network/ws"
+	"github.com/JeongWoo-Seo/eth-web-svr/internal/store"
 )
 
 func main() {
@@ -41,7 +42,8 @@ func main() {
 	//////////////////////////
 	// Initialize WebSocket Hub
 	//////////////////////////
-	hub := ws.NewHub()
+	st := store.New()
+	hub := ws.NewHub(st)
 	wg.Add(1)
 	go func() {
 		defer wg.Done()

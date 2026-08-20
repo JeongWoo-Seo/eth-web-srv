@@ -1,9 +1,9 @@
 package grpcserver
 
 import (
-	"encoding/json"
-
 	"github.com/JeongWoo-Seo/eth-web-svr/internal/pb"
+	"github.com/JeongWoo-Seo/eth-web-svr/internal/store"
+	"google.golang.org/protobuf/proto"
 )
 
 func response(success bool, message string) *pb.CommonResponse {
@@ -13,14 +13,15 @@ func response(success bool, message string) *pb.CommonResponse {
 	}
 }
 
-func createWSMessage(mType string, data []byte) ([]byte, error) {
-	m := struct {
-		Type string          `json:"type"`
-		Data json.RawMessage `json:"data"`
-	}{
-		Type: mType,
-		Data: json.RawMessage(data),
-	}
+func extractEvent(req *pb.GasPredictionStream) (proto.Message, string) {
+	switch {
+	case req.GetPrediction() != nil:
+		return req.GetPrediction(), store.TypeGasPrediction
 
-	return json.Marshal(m)
+	case req.GetGap() != nil:
+		return req.GetGap(), store.TypeConnectionGap
+
+	default:
+		return nil, ""
+	}
 }

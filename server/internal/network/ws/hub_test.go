@@ -1,102 +1,92 @@
 package ws
 
 import (
+	"context"
 	"encoding/json"
-	"fmt"
 	"testing"
+	"time"
+
+	"github.com/JeongWoo-Seo/eth-web-svr/internal/store"
 )
 
-func TestGasPredictionHistoryKeepsLatestTwenty(t *testing.T) {
-	hub := NewHub()
-	for block := range 25 {
-		message, err := json.Marshal(websocketMessage{
-			Type: "gas_prediction",
-			Data: json.RawMessage(fmt.Sprintf(`{"block":%d}`, block)),
-		})
-		if err != nil {
-			t.Fatalf("marshal gas prediction: %v", err)
+func receive(t *testing.T, client *Client) []byte {
+	t.Helper()
+	select {
+	case msg := <-client.send:
+		return msg
+	case <-time.After(2 * time.Second):
+		t.Fatal("timed out waiting for websocket message")
+		return nil
+	}
+}
+
+func messageType(t *testing.T, raw []byte) string {
+	t.Helper()
+	var msg store.Message
+	if err := json.Unmarshal(raw, &msg); err != nil {
+		t.Fatalf("unmarshal message: %v", err)
+	}
+	return msg.Type
+}
+
+func TestHubReplaysAndForwards(t *testing.T) {
+	st := store.New()
+	hub := NewHub(st)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go hub.Run(ctx)
+
+	client := &Client{hub: hub, send: make(chan []byte, 16)}
+	hub.register <- client
+
+	// replay order: gas_prediction_history, gap_history (both empty here)
+	if got := messageType(t, receive(t, client)); got != store.TypeGasPredictionHistory {
+		t.Fatalf("first replay message = %q, want %q", got, store.TypeGasPredictionHistory)
+	}
+	if got := messageType(t, receive(t, client)); got != store.TypeGapHistory {
+		t.Fatalf("second replay message = %q, want %q", got, store.TypeGapHistory)
+	}
+
+	gapMessage, err := store.BuildMessage(store.TypeConnectionGap, []byte(`{"fromBlock":"100","toBlock":"130"}`))
+	if err != nil {
+		t.Fatalf("build gap message: %v", err)
+	}
+	hub.BroadcastMessage(gapMessage)
+
+	if got := messageType(t, receive(t, client)); got != store.TypeConnectionGap {
+		t.Fatalf("broadcast message = %q, want %q", got, store.TypeConnectionGap)
+	}
+
+	cancel()
+}
+
+func TestHubUnregistersClient(t *testing.T) {
+	st := store.New()
+	hub := NewHub(st)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go hub.Run(ctx)
+
+	client := &Client{hub: hub, send: make(chan []byte, 16)}
+	hub.register <- client
+
+	// drain replay
+	receive(t, client)
+	receive(t, client)
+
+	hub.unregister <- client
+
+	// send channel must be closed by removeClient
+	select {
+	case _, ok := <-client.send:
+		if ok {
+			t.Fatal("expected client.send to be closed after unregister")
 		}
-		hub.rememberGasPrediction(message)
+	case <-time.After(2 * time.Second):
+		t.Fatal("timed out waiting for client.send to close")
 	}
 
-	client := &Client{send: make(chan []byte, 1)}
-	hub.sendGasHistory(client)
-
-	var history gasPredictionHistoryMessage
-	if err := json.Unmarshal(<-client.send, &history); err != nil {
-		t.Fatalf("unmarshal history: %v", err)
-	}
-
-	if len(history.Data) != maxGasHistoryCount {
-		t.Fatalf("history length = %d, want %d", len(history.Data), maxGasHistoryCount)
-	}
-
-	var first, last map[string]int
-	if err := json.Unmarshal(history.Data[0], &first); err != nil {
-		t.Fatalf("unmarshal first prediction: %v", err)
-	}
-	if err := json.Unmarshal(history.Data[len(history.Data)-1], &last); err != nil {
-		t.Fatalf("unmarshal last prediction: %v", err)
-	}
-
-	if first["block"] != 5 || last["block"] != 24 {
-		t.Fatalf("history range = %d..%d, want 5..24", first["block"], last["block"])
-	}
-}
-
-func TestGasPredictionHistoryIgnoresOtherMessages(t *testing.T) {
-	hub := NewHub()
-	hub.rememberGasPrediction([]byte(`{"type":"fee_statistics","data":{"buckets":[]}}`))
-
-	client := &Client{send: make(chan []byte, 1)}
-	hub.sendGasHistory(client)
-
-	var history gasPredictionHistoryMessage
-	if err := json.Unmarshal(<-client.send, &history); err != nil {
-		t.Fatalf("unmarshal history: %v", err)
-	}
-	if len(history.Data) != 0 {
-		t.Fatalf("history length = %d, want 0", len(history.Data))
-	}
-}
-
-func TestLatestFeeStatisticsSentToNewClient(t *testing.T) {
-	hub := NewHub()
-	feeMessage := []byte(`{"type":"fee_statistics","data":{"buckets":[{"bucket":3}]}}`)
-	hub.rememberLatestMessage(feeMessage)
-
-	client := &Client{send: make(chan []byte, 1)}
-	hub.sendLatestFeeStatistics(client)
-
-	var received websocketMessage
-	if err := json.Unmarshal(<-client.send, &received); err != nil {
-		t.Fatalf("unmarshal latest fee statistics: %v", err)
-	}
-	if received.Type != "fee_statistics" {
-		t.Fatalf("message type = %q, want fee_statistics", received.Type)
-	}
-	if string(received.Data) != `{"buckets":[{"bucket":3}]}` {
-		t.Fatalf("message data = %s", received.Data)
-	}
-}
-
-func TestLatestFeeStatisticsReplacesPreviousMessage(t *testing.T) {
-	hub := NewHub()
-	hub.rememberLatestMessage([]byte(`{"type":"fee_statistics","data":{"version":1}}`))
-	hub.rememberLatestMessage([]byte(`{"type":"fee_statistics","data":{"version":2}}`))
-
-	client := &Client{send: make(chan []byte, 1)}
-	hub.sendLatestFeeStatistics(client)
-
-	var received websocketMessage
-	if err := json.Unmarshal(<-client.send, &received); err != nil {
-		t.Fatalf("unmarshal latest fee statistics: %v", err)
-	}
-	var data map[string]int
-	if err := json.Unmarshal(received.Data, &data); err != nil {
-		t.Fatalf("unmarshal fee statistics data: %v", err)
-	}
-	if data["version"] != 2 {
-		t.Fatalf("version = %d, want 2", data["version"])
-	}
+	cancel()
 }
