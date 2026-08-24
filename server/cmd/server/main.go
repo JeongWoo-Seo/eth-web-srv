@@ -54,11 +54,13 @@ func main() {
 	// New network server
 	//////////////////////////
 	httpServer := httpserver.New(cfg.ServerHost, cfg.ServerPort, hub)
-	monitoringServer, err := grpcserver.NewGasMonitoringServer(cfg.ServerHost, cfg.GRPCPort, hub)
+	grpcServer, err := grpcserver.NewGRPCServer(cfg.ServerHost, cfg.GRPCPort, hub,
+		cfg.JwtSecret, cfg.Service, cfg.Service,
+		cfg.TokenTimeout, cfg.GrpcClientId, cfg.GrpcClinetSecret)
 	if err != nil {
 		logger.Error(ctx, "failed to create grpc server",
 			err,
-			slog.String("system", "gas monitoring grpc"),
+			slog.String("system", "grpc"),
 		)
 		stop()
 	}
@@ -70,10 +72,10 @@ func main() {
 	go func() {
 		defer wg.Done()
 
-		if err := monitoringServer.Start(); err != nil { // GRPCPort 분리 추천
+		if err := grpcServer.Start(); err != nil {
 			logger.Error(ctx, "failed to start grpc server",
 				err,
-				slog.String("system", "gas monitoring grpc"),
+				slog.String("system", "grpc"),
 			)
 			stop() // gRPC 가동 실패 시 전체 애플리케이션 종료 시그널 전발
 		}
@@ -99,7 +101,7 @@ func main() {
 	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer shutdownCancel()
 
-	if err := monitoringServer.Shutdown(shutdownCtx); err != nil {
+	if err := grpcServer.Shutdown(shutdownCtx); err != nil {
 		logger.Error(shutdownCtx, "failed to shutdown grpc network gracefully", err)
 	}
 

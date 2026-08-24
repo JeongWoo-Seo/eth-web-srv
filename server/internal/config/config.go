@@ -9,11 +9,15 @@ import (
 )
 
 type Config struct {
-	Service    string `mapstructure:"SERVICE"`
-	Env        string `mapstructure:"ENV"`
-	ServerHost string `mapstructure:"SERVER_HOST"`
-	ServerPort string `mapstructure:"SERVER_PORT"`
-	GRPCPort   string `mapstructure:"GRPC_PORT"`
+	Service          string `mapstructure:"SERVICE"`
+	Env              string `mapstructure:"ENV"`
+	ServerHost       string `mapstructure:"SERVER_HOST"`
+	ServerPort       string `mapstructure:"SERVER_PORT"`
+	JwtSecret        string `mapstructure:"JWT_SECRET"`
+	TokenTimeout     string `mapstructure:"TOKEN_TIMEOUT"`
+	GRPCPort         string `mapstructure:"GRPC_PORT"`
+	GrpcClientId     string `mapstructure:"GRPC_CLIENT_ID"`
+	GrpcClinetSecret string `mapstructure:"GRPC_CLIENT_SECRET"`
 }
 
 func LoadConfig(ctx context.Context) *Config {

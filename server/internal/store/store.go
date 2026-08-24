@@ -78,9 +78,6 @@ func (s *Store) Remember(data []byte) {
 	}
 }
 
-// Replay returns the messages a newly connected client needs to rebuild
-// current state: gas prediction history, gap history, and the latest fee
-// statistics (when present).
 func (s *Store) Replay() [][]byte {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
