@@ -109,11 +109,11 @@ func (g *GasMonitoringServer) UploadGasPredictions(stream grpc.BidiStreamingServ
 
 func (g *GasMonitoringServer) UploadFeeBuckets(ctx context.Context, req *pb.FeeStatisticsRequest) (*pb.CommonResponse, error) {
 	if req == nil {
-		return response(false, "req is nil"), nil
+		return response(false, "req is nil", pb.ResponseCode_INVALID_REQUEST), nil
 	}
 
 	if len(req.GetBuckets()) == 0 {
-		return response(false, "fee bucket is empty"), nil
+		return response(false, "fee bucket is empty", pb.ResponseCode_INVALID_DATA), nil
 	}
 
 	logger.Info(ctx, "received fee statistics from grpc",
@@ -128,16 +128,16 @@ func (g *GasMonitoringServer) UploadFeeBuckets(ctx context.Context, req *pb.FeeS
 			err,
 			slog.String("system", "gas monitoring grpc"),
 		)
-		return response(false, "failed to marshal fee statistics"), nil
+		return response(false, "failed to marshal fee statistics", pb.ResponseCode_INTERNAL_ERROR), nil
 	}
 
 	wsData, err := store.BuildMessage(store.TypeFeeStatistics, jsonData)
 	if err != nil {
-		return response(false, "failed to create websocket message"), nil
+		return response(false, "failed to create websocket message", pb.ResponseCode_INTERNAL_ERROR), nil
 	}
 
 	// ws 전송
 	g.wsHub.BroadcastMessage(wsData)
 
-	return response(true, "fee statistisc updated"), nil
+	return response(true, "fee statistisc updated", pb.ResponseCode_SUCCESS), nil
 }

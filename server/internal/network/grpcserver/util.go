@@ -6,10 +6,11 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
-func response(success bool, message string) *pb.CommonResponse {
+func response(success bool, message string, code pb.ResponseCode) *pb.CommonResponse {
 	return &pb.CommonResponse{
 		Success: success,
 		Message: message,
+		Code:    code,
 	}
 }
 
