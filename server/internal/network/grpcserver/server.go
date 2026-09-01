@@ -23,7 +23,7 @@ type GRPCServer struct {
 }
 
 func NewGRPCServer(addr, port string, hub *ws.Hub, jwtSecret, issuer, audience,
-	accessTokenTTL, monClient, monClientSecret string) (*GRPCServer, error) {
+	accessTokenTTL, monClient, monClientSecret string, enableTls bool) (*GRPCServer, error) {
 	address := fmt.Sprintf("%s:%s", addr, port)
 
 	lis, err := net.Listen("tcp", address)
@@ -41,12 +41,23 @@ func NewGRPCServer(addr, port string, hub *ws.Hub, jwtSecret, issuer, audience,
 	if err := authServer.AddClient(monClient, monClientSecret); err != nil {
 		return nil, err
 	}
+
 	gasMonitoringServer := NewGasMonitoringServer(hub)
 
-	grpcServer := grpc.NewServer(
+	serverOpts := []grpc.ServerOption{
 		grpc.ChainUnaryInterceptor(UnaryAuthInterceptor(validator)),
 		grpc.ChainStreamInterceptor(StreamAuthInterceptor(validator)),
-	)
+	}
+
+	if enableTls {
+		tlsCerdentials, err := loadTLSCredentials()
+		if err != nil {
+			return nil, fmt.Errorf("can not load tls credentials: %v", err)
+		}
+		serverOpts = append(serverOpts, grpc.Creds(tlsCerdentials))
+	}
+
+	grpcServer := grpc.NewServer(serverOpts...)
 
 	pb.RegisterAuthServiceServer(grpcServer, authServer)
 	pb.RegisterGasPredictionServiceServer(grpcServer, gasMonitoringServer)

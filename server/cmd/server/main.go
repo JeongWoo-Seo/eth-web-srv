@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"flag"
 	"log/slog"
 	"net/http"
 	"os"
@@ -24,6 +25,9 @@ func main() {
 	//////////////////////////
 	// Root Context & OS Signal Handling
 	//////////////////////////
+	enableTls := flag.Bool("tls", false, "enable tls")
+	flag.Parse()
+
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	var wg sync.WaitGroup
@@ -56,7 +60,7 @@ func main() {
 	httpServer := httpserver.New(cfg.ServerHost, cfg.ServerPort, hub)
 	grpcServer, err := grpcserver.NewGRPCServer(cfg.ServerHost, cfg.GRPCPort, hub,
 		cfg.JwtSecret, cfg.Service, cfg.Service,
-		cfg.TokenTimeout, cfg.GrpcClientId, cfg.GrpcClinetSecret)
+		cfg.TokenTimeout, cfg.GrpcClientId, cfg.GrpcClinetSecret, *enableTls)
 	if err != nil {
 		logger.Error(ctx, "failed to create grpc server",
 			err,
