@@ -22,8 +22,8 @@ type GRPCServer struct {
 	validator           *JWTValidator
 }
 
-func NewGRPCServer(addr, port string, hub *ws.Hub, jwtSecret, issuer, audience,
-	accessTokenTTL, monClient, monClientSecret string, enableTls bool) (*GRPCServer, error) {
+func NewGRPCServer(addr, port string, hub *ws.Hub, jwtSecret, issuer, audience, accessTokenTTL, monClient,
+	monClientSecret string, enableTls bool, caCertFile, serverCertFile, serverKeyFile string) (*GRPCServer, error) {
 	address := fmt.Sprintf("%s:%s", addr, port)
 
 	lis, err := net.Listen("tcp", address)
@@ -50,7 +50,7 @@ func NewGRPCServer(addr, port string, hub *ws.Hub, jwtSecret, issuer, audience,
 	}
 
 	if enableTls {
-		tlsCerdentials, err := loadTLSCredentials()
+		tlsCerdentials, err := loadTLSCredentials(caCertFile, serverCertFile, serverKeyFile)
 		if err != nil {
 			return nil, fmt.Errorf("can not load tls credentials: %v", err)
 		}

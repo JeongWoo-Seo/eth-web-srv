@@ -9,15 +9,19 @@ import (
 )
 
 type Config struct {
-	Service          string `mapstructure:"SERVICE"`
-	Env              string `mapstructure:"ENV"`
-	ServerHost       string `mapstructure:"SERVER_HOST"`
-	ServerPort       string `mapstructure:"SERVER_PORT"`
-	JwtSecret        string `mapstructure:"JWT_SECRET"`
-	TokenTimeout     string `mapstructure:"TOKEN_TIMEOUT"`
-	GRPCPort         string `mapstructure:"GRPC_PORT"`
-	GrpcClientId     string `mapstructure:"GRPC_CLIENT_ID"`
-	GrpcClientSecret string `mapstructure:"GRPC_CLIENT_SECRET"`
+	Service           string `mapstructure:"SERVICE"`
+	Env               string `mapstructure:"ENV"`
+	ServerHost        string `mapstructure:"SERVER_HOST"`
+	ServerPort        string `mapstructure:"SERVER_PORT"`
+	JwtSecret         string `mapstructure:"JWT_SECRET"`
+	TokenTimeout      string `mapstructure:"TOKEN_TIMEOUT"`
+	GRPCPort          string `mapstructure:"GRPC_PORT"`
+	GrpcClientId      string `mapstructure:"GRPC_CLIENT_ID"`
+	GrpcClientSecret  string `mapstructure:"GRPC_CLIENT_SECRET"`
+	GrpcTLSEnabled    bool   `mapstructure:"GRPC_TLS_ENABLED"`
+	GrpcTLSCACert     string `mapstructure:"GRPC_TLS_CA_CERT"`
+	GrpcTLSServerCert string `mapstructure:"GRPC_TLS_SERVER_CERT"`
+	GrpcTLSServerKey  string `mapstructure:"GRPC_TLS_SERVER_KEY"`
 }
 
 func LoadConfig(ctx context.Context) *Config {
@@ -43,6 +47,10 @@ func LoadConfig(ctx context.Context) *Config {
 		"GRPC_PORT",
 		"GRPC_CLIENT_ID",
 		"GRPC_CLIENT_SECRET",
+		"GRPC_TLS_ENABLED",
+		"GRPC_TLS_CA_CERT",
+		"GRPC_TLS_SERVER_CERT",
+		"GRPC_TLS_SERVER_KEY",
 	}
 
 	//환경 변수 읽기 - 우선순위가 docker compose의 환경변수가 높음

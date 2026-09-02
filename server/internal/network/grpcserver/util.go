@@ -12,12 +12,6 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
-const (
-	caCertFile     = "../../certs/ca/cert.pem"
-	serverCertFile = "../../certs/server/cert.pem"
-	serverKeyFile  = "../../certs/server/key.pem"
-)
-
 func response(success bool, message string, code pb.ResponseCode) *pb.CommonResponse {
 	return &pb.CommonResponse{
 		Success: success,
@@ -39,7 +33,7 @@ func extractEvent(req *pb.GasPredictionStream) (proto.Message, string) {
 	}
 }
 
-func loadTLSCredentials() (credentials.TransportCredentials, error) {
+func loadTLSCredentials(caCertFile, serverCertFile, serverKeyFile string) (credentials.TransportCredentials, error) {
 	pemClientCA, err := os.ReadFile(caCertFile)
 	if err != nil {
 		return nil, err
