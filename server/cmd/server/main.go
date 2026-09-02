@@ -60,7 +60,7 @@ func main() {
 	httpServer := httpserver.New(cfg.ServerHost, cfg.ServerPort, hub)
 	grpcServer, err := grpcserver.NewGRPCServer(cfg.ServerHost, cfg.GRPCPort, hub,
 		cfg.JwtSecret, cfg.Service, cfg.Service,
-		cfg.TokenTimeout, cfg.GrpcClientId, cfg.GrpcClinetSecret, *enableTls)
+		cfg.TokenTimeout, cfg.GrpcClientId, cfg.GrpcClientSecret, *enableTls)
 	if err != nil {
 		logger.Error(ctx, "failed to create grpc server",
 			err,

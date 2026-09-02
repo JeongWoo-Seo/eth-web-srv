@@ -17,25 +17,57 @@ type Config struct {
 	TokenTimeout     string `mapstructure:"TOKEN_TIMEOUT"`
 	GRPCPort         string `mapstructure:"GRPC_PORT"`
 	GrpcClientId     string `mapstructure:"GRPC_CLIENT_ID"`
-	GrpcClinetSecret string `mapstructure:"GRPC_CLIENT_SECRET"`
+	GrpcClientSecret string `mapstructure:"GRPC_CLIENT_SECRET"`
 }
 
 func LoadConfig(ctx context.Context) *Config {
-	viper.AddConfigPath(".")
+	//로컬환경 .env 파일 읽기
 	viper.SetConfigFile(".env")
 	viper.SetConfigType("env")
 
-	viper.AutomaticEnv()
+	// .env가 있으면 읽음
 	if err := viper.ReadInConfig(); err != nil {
-		log.Warn("config file not found, using environment variables", "error", ctx, err)
+		if _, ok := err.(viper.ConfigFileNotFoundError); !ok {
+			log.Warn("failed to read config file", "error", err)
+		}
+	}
+
+	// 환경변수 연결
+	envKeys := []string{
+		"SERVICE",
+		"ENV",
+		"SERVER_HOST",
+		"SERVER_PORT",
+		"JWT_SECRET",
+		"TOKEN_TIMEOUT",
+		"GRPC_PORT",
+		"GRPC_CLIENT_ID",
+		"GRPC_CLIENT_SECRET",
+	}
+
+	//환경 변수 읽기 - 우선순위가 docker compose의 환경변수가 높음
+	for _, key := range envKeys {
+		if err := viper.BindEnv(key); err != nil {
+			log.Error(
+				"failed to bind environment variable",
+				"key", key,
+				"error", err,
+			)
+			os.Exit(1)
+		}
 	}
 
 	var config Config
+
 	if err := viper.Unmarshal(&config); err != nil {
-		log.Error("failed to unmarshal configuration", ctx, err)
+		log.Error(
+			"failed to unmarshal configuration",
+			"error", err,
+		)
 		os.Exit(1)
 	}
 
-	log.Info("configuration loaded successfully", ctx)
+	log.Info("configuration loaded successfully")
+
 	return &config
 }
